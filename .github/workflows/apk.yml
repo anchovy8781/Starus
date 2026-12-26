@@ -1,0 +1,25 @@
+name: Build APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          ZIP=$(git log --pretty=format: --name-only --diff-filter=AM -- '*.zip' | grep -m1 '\.zip$')
+          unzip -o "$ZIP" -d src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - run: gradle -p src :app:assembleDebug --no-daemon
+      - run: gh release create "build-${{ github.run_number }}" src/app/build/outputs/apk/debug/app-debug.apk --title "APK ${{ github.run_number }}" --notes "auto build" --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
